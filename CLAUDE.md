@@ -33,7 +33,7 @@ Instructions for any Claude session working on this project.
 - Currency: **USD by default**, with an AUD toggle. Always label amounts `US$` or `A$`.
 - Read-only app: never add anything that handles private keys, seed phrases or transactions.
 - **No accounts.** Each browser is a separate person: wallets (max 10), hidden tokens and currency choice live in that browser's localStorage.
-- **The server never stores wallet lists** and never logs wallet addresses. It checks every request (≤10 valid addresses) and rate-limits, because the site is public.
+- **The server never stores wallet lists** and never logs wallet addresses. It checks every request (≤10 valid addresses) and caches Zerion answers. No rate limiting for now (few users, free plans); see SPEC.md section 9 for when to add it.
 
 ## Project facts
 

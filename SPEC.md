@@ -179,7 +179,6 @@ Not building these (at least not now):
 | API (backend) | **One Cloudflare Worker using Hono** | Small server code that runs on Cloudflare's network (including Sydney). Hono is a tiny framework for defining API routes |
 | Saved wallets, hidden tokens, currency choice | **Browser localStorage** | Gives "each browser = its own person" with no accounts |
 | Short-term cache | **Workers Cache API** | Free, built into Workers |
-| Abuse protection | **Workers Rate Limiting** | Limits how often one visitor can call our API, to protect the Zerion quota |
 | Crypto data | **Zerion API** | One provider for balances, prices, spam flags and chart history across EVM chains and Solana |
 | Hosting | **Cloudflare Workers** (free plan) | The page and the API deploy together as one project |
 | Code storage | **GitHub** (`informaldev/portfolio-tracker`, private) | Backup and history of every change |
@@ -196,7 +195,7 @@ Not building these (at least not now):
      │  sends saved addresses to /api/...
      ▼
  Cloudflare Worker (Hono)  ──── holds ZERION_API_KEY (secret)
-     │                          checks: ≤10 addresses, valid format, rate limit
+     │                          checks: ≤10 addresses, valid format
      │                          caches answers per address (5–15 min)
      ▼
  Zerion API (balances, prices, spam flags, chart data)
@@ -283,10 +282,15 @@ These are non-negotiable:
 2. The browser never calls Zerion directly.
 3. `.dev.vars` and any `.env*` files are in `.gitignore`.
 4. **The server never stores wallet lists** and never logs wallet addresses.
-5. **Protect the quota** (the site is public):
+5. **Protect the quota** (the site is public, but used by very few people):
    - Max 10 addresses per request (checked on the server, not just the page)
-   - Rate limit per visitor (starting point: 30 API requests per minute)
+   - Caching, so repeat visits don't use up Zerion calls
    - Friendly message when Zerion's daily limit is reached
+   - **No rate limiting for now.** On free plans the worst case is the app stopping until the daily limit resets — no bill. Add it (build step 11) if any of these happen:
+     - Moving to a **paid plan with overage charges**
+     - **Sharing the link publicly** (Reddit, X, etc.)
+     - **Unexpected usage** in the Zerion or Cloudflare dashboards
+   - Keep the link private while it's just me.
 6. The app is read-only: no private keys, seed phrases or wallet connections, ever.
 7. The page says clearly: "Your wallets are saved in this browser only."
 
@@ -316,12 +320,14 @@ These are non-negotiable:
 | 8 | Value-over-time chart from Zerion (`/api/chart`) | ⬜ |
 | 9 | USD / AUD toggle wired through everything | ⬜ |
 | 10 | Deploy to Cloudflare | ⬜ |
-| 11 | Protect the quota: rate limiting and daily-limit message | ⬜ |
+| 11 | *Optional:* add rate limiting if usage grows or before a paid plan | ⬜ |
 
 ---
 
 ## 12. Ideas for later
 
+- **Rate limiting before sharing publicly:** cap requests per visitor (e.g. 30 a minute) with Workers Rate Limiting
+- **Spending cap on any paid plan:** turn off overage charges so a bot can't run up a bill
 - **Move my list to another browser:** export the wallet list as a file (or a copyable code) and import it elsewhere — still no account needed
 - ENS (`name.eth`) and `.sol` name support
 - Read-only balances from Australian exchanges (Swyftx, CoinSpot, Independent Reserve)
