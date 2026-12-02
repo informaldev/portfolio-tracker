@@ -312,7 +312,7 @@ These are non-negotiable:
 |---|---|---|
 | 1 | Write this spec and CLAUDE.md | ✅ |
 | 2 | Create the project, `/api/health` working, first commit | ✅ |
-| 3 | Build the page with sample data (matches design) | ⬜ |
+| 3 | Build the page with sample data (matches design) | ✅ |
 | 4 | Add/remove/rename up to 10 wallets, saved in this browser | ⬜ |
 | 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ⬜ |
 | 6 | Show real balances, caching, loading/error states | ⬜ |

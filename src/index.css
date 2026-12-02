@@ -10,6 +10,23 @@
   --color-loss: #e6261f;
 }
 
+/* Chart colours. Recharts reads these via var(--chart-…), so the chart
+   switches automatically between light and dark mode. */
+:root {
+  --chart-line: #0a5cff;
+  --chart-grid: #e5e5e5;
+  --chart-text: #737373;
+  --chart-bg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chart-line: #5b8cff;
+    --chart-grid: #262626;
+    --chart-text: #a3a3a3;
+    --chart-bg: #0e1116;
+  }
+}
+
 /* Page basics: white in light mode, near-black in dark mode. */
 html {
   color-scheme: light dark;
