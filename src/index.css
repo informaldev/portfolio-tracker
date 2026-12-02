@@ -1,0 +1,19 @@
+/* Load Tailwind (all its utility classes like `text-lg`, `p-4`, `bg-accent`). */
+@import "tailwindcss";
+
+/* Design tokens from SPEC.md section 10.
+   Defining them here creates classes like `text-accent`, `bg-gain`, `font-sans`. */
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-accent: #0a5cff;
+  --color-gain: #00a05a;
+  --color-loss: #e6261f;
+}
+
+/* Page basics: white in light mode, near-black in dark mode. */
+html {
+  color-scheme: light dark;
+}
+body {
+  @apply bg-white text-neutral-900 antialiased dark:bg-[#0e1116] dark:text-neutral-100;
+}

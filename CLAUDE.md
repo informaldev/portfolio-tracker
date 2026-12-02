@@ -43,4 +43,21 @@ Instructions for any Claude session working on this project.
 
 ## Commands
 
-_To be filled in once the project is set up (step 2)._
+| Command | What it does |
+|---|---|
+| `npm install` | Install libraries |
+| `npm run dev` | Run page + API locally at http://localhost:5173 |
+| `npm run build` | Type-check (TypeScript) and bundle into `dist/` |
+| `npm run lint` | Check for common mistakes (oxlint) |
+| `npm run deploy` | Build and publish to Cloudflare Workers |
+| `npm run cf-typegen` | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+
+## Code layout
+
+- `src/` — the page (React + Tailwind). Design tokens (font, accent/gain/loss colours) are in `src/index.css` under `@theme`.
+- `worker/index.ts` — the API (Hono). All routes live under `/api/`.
+- `wrangler.jsonc` — Cloudflare settings. `assets.run_worker_first: ["/api/*"]` makes sure `/api/` requests always reach the Worker.
+
+## Known issues
+
+- `npm audit` reports a "high" issue in `ws`, a library used only by the local dev server (not shipped to the live site). Don't run `npm audit fix --force` — it downgrades the Cloudflare Vite plugin and breaks the project. Update Cloudflare's packages normally when a fix is released.
