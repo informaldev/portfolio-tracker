@@ -18,6 +18,24 @@ npm run dev
 
 Then open http://localhost:5173. The API health check is at http://localhost:5173/api/health.
 
+## Add your Zerion API key
+
+Get a free key from the [Zerion dashboard](https://dashboard.zerion.io). The key stays on the server: never put it in `src/`, a `VITE_` variable, a commit or a chat.
+
+**On your computer:** copy the example file, then open `.dev.vars` and replace the placeholder with your key. Git ignores `.dev.vars`.
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+Restart `npm run dev` afterwards, because the key is only read at start-up.
+
+**On Cloudflare (when deploying):** this command asks you to type the key in (it isn't shown or saved anywhere else).
+
+```bash
+npx wrangler secret put ZERION_API_KEY
+```
+
 ## Commands
 
 | Command | What it does |
@@ -34,5 +52,6 @@ Then open http://localhost:5173. The API health check is at http://localhost:517
 |---|---|
 | `src/` | The page (React + Tailwind) |
 | `worker/index.ts` | The API (Cloudflare Worker using Hono) |
+| `worker/zerion.ts` | Talking to the Zerion API |
 | `wrangler.jsonc` | Cloudflare settings |
 | `vite.config.ts` | Dev server and build settings |

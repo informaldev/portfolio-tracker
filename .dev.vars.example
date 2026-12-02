@@ -1,0 +1,3 @@
+# Copy this file to .dev.vars (which git ignores), then put your real key there.
+# Get a key at https://dashboard.zerion.io. Never commit the real key.
+ZERION_API_KEY=paste-your-zerion-api-key-here

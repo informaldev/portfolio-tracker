@@ -26,6 +26,23 @@ export type TokenPosition = {
   change24h: number; // % change in price over 24 hours, e.g. 2.8 or -1.9
 };
 
+// ---------------------------------------------------------------------------
+// What the server sends back from POST /api/portfolio (SPEC.md section 6).
+// The server only knows addresses (never your labels or wallet ids), so each
+// token is a TokenPosition without `walletId`. The page adds it in step 6.
+// ---------------------------------------------------------------------------
+export type ApiToken = Omit<TokenPosition, "walletId">;
+
+// One result per address, in the same order they were sent.
+// If Zerion couldn't read one wallet, it gets an `error` instead of tokens,
+// and the other wallets still come back.
+export type WalletResult = { address: string; tokens: ApiToken[] } | { address: string; error: string };
+
+export type PortfolioResponse = {
+  currency: Currency;
+  wallets: WalletResult[];
+};
+
 // A token the person has hidden by hand (used in step 7).
 export type HiddenToken = {
   chain: string;

@@ -215,7 +215,7 @@ The page sends its wallet addresses in the request body (`POST`), so they don't 
 | Method | Route | Body | What it does |
 |---|---|---|---|
 | GET | `/api/health` | — | Returns `{ "ok": true }` — a quick "is it running?" check |
-| POST | `/api/portfolio` | `{ addresses: [...], currency: "usd" \| "aud" }` | Token list and totals for each address |
+| POST | `/api/portfolio` | `{ addresses: [...], currency: "usd" \| "aud" }` | Token list for each address (see below) |
 | POST | `/api/chart` | `{ addresses: [...], currency, period: "1d" \| "1w" \| "1m" \| "1y" \| "all" }` | Value-over-time series for each address |
 
 **Server-side checks on every request:**
@@ -225,6 +225,29 @@ The page sends its wallet addresses in the request body (`POST`), so they don't 
 - `currency` and `period` must be one of the allowed values.
 
 Filtering to a single wallet and combining wallets is done **in the page**, from the per-address results.
+
+**`/api/portfolio` answer** (types `PortfolioResponse` and `ApiToken` in `src/types.ts`):
+
+```json
+{
+  "currency": "usd",
+  "wallets": [
+    { "address": "0x…", "tokens": [{ "symbol": "ETH", "name": "Ethereum", "chain": "Ethereum", "price": 3540.2, "balance": 2, "value": 7080.4, "change24h": 2.8 }] },
+    { "address": "8Hk…", "error": "Zerion is still loading this wallet. Try again in a minute." }
+  ]
+}
+```
+
+- One entry per address, in the order sent. Tokens are `TokenPosition` without `walletId` (the server never sees wallet ids or labels; the page adds them).
+- If one wallet fails, it gets an `error` and the others still come back.
+
+| Status | When |
+|---|---|
+| 200 | Normal answer (some wallets may have an `error`) |
+| 400 | Bad request: not JSON, wrong currency, 0 or more than 10 addresses, an invalid or duplicate address |
+| 429 | Zerion's daily limit is used up: "The tracker has hit its daily data limit. Try again later." |
+| 500 | The server has no Zerion key set up |
+| 502 | Zerion rejected the server's key |
 
 ---
 
@@ -254,9 +277,21 @@ The `v1` in the name lets us change the format later without breaking older save
 
 ## 8. Zerion usage and limits
 
-- **Endpoints used:** wallet positions (balances, prices, spam flag) and wallet chart (value over time).
+- **Endpoints used:** wallet positions (balances, prices, spam flag), wallet chart (value over time) and the chains list (display names).
 - **Settings:** wallet positions only (no DeFi), spam ("trash") filtered out, currency `usd` or `aud`.
-- Exact URLs, parameter names and the login format are to be **checked against developers.zerion.io** when we build step 5 — don't guess them. Also check whether Zerion's **wallet-sets** endpoints can fetch several wallets in one call (fewer requests).
+- **Checked against developers.zerion.io (step 5, Dec 2026):**
+
+| What | Detail |
+|---|---|
+| Login | HTTP Basic auth: `Authorization: Basic ` + base64 of `API_KEY:` (key = username, empty password) |
+| Balances | `GET https://api.zerion.io/v1/{evm\|solana}/wallets/{address}/positions/` with `filter[positions]=only_simple`, `filter[trash]=only_non_trash`, `currency=usd\|aud`, `sort=value` |
+| Pages | Positions are **not paginated**: one call per wallet returns every token |
+| Chain names | `GET /v1/chains/` → `attributes.name`; kept in memory for a day |
+| Quota | `only_simple` counts as a normal request; charts (and DeFi positions) count toward the smaller 25% "advanced" quota |
+| Errors | 401 bad key · 429 too many (headers `RateLimit-Org-Day-Remaining` / `-Month-Remaining` = `0` means quota used up) · 503 data still being prepared · 400 bad parameters |
+| Wallet sets | **Not used.** A wallet set is at most 1 EVM + 1 Solana address and returns them merged, so it can't do 10 wallets or say which wallet holds what. We make one call per wallet. |
+
+- Not yet confirmed with real data: whether `percent_1d` is 5.33 or 0.0533 for 5.33% (the API spec says 5.33).
 - **Plan:** free Developer tier — about 2,000 requests a day, with the chart endpoint capped at about 500 a day (25%).
 
 **What that means now the site is open to anyone:**
@@ -315,7 +350,7 @@ These are non-negotiable:
 | 2 | Create the project, `/api/health` working, first commit | ✅ |
 | 3 | Build the page with sample data (matches design) | ✅ |
 | 4 | Add/remove/rename up to 10 wallets, saved in this browser | ✅ |
-| 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ⬜ |
+| 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ✅ (real-data check still to do) |
 | 6 | Show real balances, caching, loading/error states | ⬜ |
 | 7 | Spam filtering (our own rules + manual hide) | ⬜ |
 | 8 | Value-over-time chart from Zerion (`/api/chart`) | ⬜ |

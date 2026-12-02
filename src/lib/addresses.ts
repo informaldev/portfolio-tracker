@@ -1,5 +1,5 @@
 // Checking wallet addresses (SPEC.md F1).
-import type { Wallet, WalletType } from "../types";
+import type { Wallet, WalletType } from "../types.ts";
 
 // EVM: "0x" followed by exactly 40 hex characters (0–9, a–f, any capitals).
 const EVM_PATTERN = /^0x[0-9a-fA-F]{40}$/;
