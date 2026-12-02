@@ -291,8 +291,13 @@ The `v1` in the name lets us change the format later without breaking older save
 | Errors | 401 bad key · 429 too many (headers `RateLimit-Org-Day-Remaining` / `-Month-Remaining` = `0` means quota used up) · 503 data still being prepared · 400 bad parameters |
 | Wallet sets | **Not used.** A wallet set is at most 1 EVM + 1 Solana address and returns them merged, so it can't do 10 wallets or say which wallet holds what. We make one call per wallet. |
 
-- Not yet confirmed with real data: whether `percent_1d` is 5.33 or 0.0533 for 5.33% (the API spec says 5.33).
-- **Plan:** free Developer tier — about 2,000 requests a day, with the chart endpoint capped at about 500 a day (25%).
+- **Checked with real data (step 5):**
+  - `percent_1d` is already a percent: `-2.47` means −2.47%.
+  - The token's id is in `relationships.fungible.data.id`. The docs also list `fungible_info.id`, but real answers don't include it.
+  - Zerion can list the same token twice in one wallet (on Solana: SOL in the wallet + SOL locked as rent). The server adds these into one row per token per chain.
+  - Zerion's trash filter misses a lot: one well-known wallet returned 6,127 tokens (≈760 KB), mostly unpriced airdrops. Step 7's spam rules handle this.
+- **Calls are made one wallet after another** (not all at once) to stay under the per-second limit, with up to 2 automatic retries after a short wait.
+- **Plan:** free Developer tier — **2,000 requests a day and 3 a second** (confirmed from Zerion's response headers), with the chart endpoint capped at about 500 a day (25%).
 
 **What that means now the site is open to anyone:**
 
@@ -350,7 +355,7 @@ These are non-negotiable:
 | 2 | Create the project, `/api/health` working, first commit | ✅ |
 | 3 | Build the page with sample data (matches design) | ✅ |
 | 4 | Add/remove/rename up to 10 wallets, saved in this browser | ✅ |
-| 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ✅ (real-data check still to do) |
+| 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ✅ |
 | 6 | Show real balances, caching, loading/error states | ⬜ |
 | 7 | Spam filtering (our own rules + manual hide) | ⬜ |
 | 8 | Value-over-time chart from Zerion (`/api/chart`) | ⬜ |

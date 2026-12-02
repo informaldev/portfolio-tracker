@@ -36,20 +36,20 @@ app.post("/api/portfolio", async (c) => {
   }
 
   try {
-    // 2. Ask Zerion about every wallet at the same time.
+    // 2. Ask Zerion about each wallet, ONE AFTER ANOTHER. The free plan allows
+    //    only 3 requests a second, so asking about 10 at once gets refused.
     const chainNames = await getChainNames(apiKey);
-    const results = await Promise.all(
-      wallets.map(async ({ address, type }): Promise<WalletResult> => {
-        try {
-          return { address, tokens: await getWalletTokens(address, type, currency, apiKey, chainNames) };
-        } catch (err) {
-          // A bad key or a used-up quota affects every wallet: stop the whole request.
-          if (err instanceof ZerionError && (err.kind === "bad-key" || err.kind === "daily-limit")) throw err;
-          // Anything else only affects this wallet: report it and carry on with the rest.
-          return { address, error: walletErrorMessage(err) };
-        }
-      }),
-    );
+    const results: WalletResult[] = [];
+    for (const { address, type } of wallets) {
+      try {
+        results.push({ address, tokens: await getWalletTokens(address, type, currency, apiKey, chainNames) });
+      } catch (err) {
+        // A bad key or a used-up quota affects every wallet: stop the whole request.
+        if (err instanceof ZerionError && (err.kind === "bad-key" || err.kind === "daily-limit")) throw err;
+        // Anything else only affects this wallet: report it and carry on with the rest.
+        results.push({ address, error: walletErrorMessage(err) });
+      }
+    }
     const response: PortfolioResponse = { currency, wallets: results };
     return c.json(response);
   } catch (err) {

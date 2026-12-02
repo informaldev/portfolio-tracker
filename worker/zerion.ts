@@ -1,5 +1,5 @@
 // Talking to the Zerion API (SPEC.md section 8).
-// Details checked against developers.zerion.io (December 2026):
+// Details checked against developers.zerion.io AND real answers (December 2026):
 // - Login: HTTP "Basic" auth. Username = the API key, password = empty.
 // - Balances: GET /v1/{ecosystem}/wallets/{address}/positions/
 //   (ecosystem = "evm" or "solana"). Not paginated: one call returns every token.
@@ -21,30 +21,46 @@ export class ZerionError extends Error {
   }
 }
 
+const MAX_RETRIES = 2;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** True when Zerion's daily or monthly allowance is used up (waiting won't help). */
+function quotaUsedUp(res: Response): boolean {
+  return res.headers.get("RateLimit-Org-Day-Remaining") === "0" || res.headers.get("RateLimit-Org-Month-Remaining") === "0";
+}
+
 /** GET something from Zerion and return the JSON, or throw a ZerionError. */
 async function zerionGet(path: string, apiKey: string): Promise<unknown> {
-  const res = await fetch(ZERION_API + path, {
-    headers: {
-      // "Basic" auth = base64 of "key:" (key as username, empty password)
-      Authorization: `Basic ${btoa(`${apiKey}:`)}`,
-      accept: "application/json",
-    },
-  });
-  if (res.ok) return res.json();
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(ZERION_API + path, {
+      headers: {
+        // "Basic" auth = base64 of "key:" (key as username, empty password)
+        Authorization: `Basic ${btoa(`${apiKey}:`)}`,
+        accept: "application/json",
+      },
+    });
+    if (res.ok) return res.json();
 
-  // Work out what kind of problem it was. We read only the status and the
-  // rate-limit headers: Zerion's error text can include the address.
-  const status = res.status;
-  if (status === 401) throw new ZerionError("bad-key", status);
-  if (status === 429) {
-    const dayLeft = res.headers.get("RateLimit-Org-Day-Remaining");
-    const monthLeft = res.headers.get("RateLimit-Org-Month-Remaining");
-    const quotaUsedUp = dayLeft === "0" || monthLeft === "0";
-    throw new ZerionError(quotaUsedUp ? "daily-limit" : "too-many", status);
+    // "Too many requests" but quota left: the per-second limit (3 a second on
+    // the free plan). Wait as long as Zerion says (max 3 s), then try again.
+    if (res.status === 429 && !quotaUsedUp(res) && attempt < MAX_RETRIES) {
+      const waitSeconds = Number(res.headers.get("RateLimit-Org-Second-Reset")) || 1;
+      await sleep(Math.min(waitSeconds, 3) * 1000);
+      continue;
+    }
+    throw errorFor(res);
   }
-  if (status === 503) throw new ZerionError("preparing", status);
-  if (status === 400 || status === 422) throw new ZerionError("unreadable", status);
-  throw new ZerionError("unavailable", status);
+}
+
+/** Work out what kind of problem it was. We read only the status and the
+ *  rate-limit headers: Zerion's error text can include the address. */
+function errorFor(res: Response): ZerionError {
+  const status = res.status;
+  if (status === 401) return new ZerionError("bad-key", status);
+  if (status === 429) return new ZerionError(quotaUsedUp(res) ? "daily-limit" : "too-many", status);
+  if (status === 503) return new ZerionError("preparing", status);
+  if (status === 400 || status === 422) return new ZerionError("unreadable", status);
+  return new ZerionError("unavailable", status);
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +109,13 @@ type ZerionPosition = {
     fungible_info: { name: string; symbol: string };
     flags: { displayable: boolean; is_trash?: boolean };
   };
-  relationships: { chain: { data: { id: string } } };
+  relationships: {
+    chain: { data: { id: string } };
+    // The token's Zerion id. (The docs also list fungible_info.id, but real
+    // answers don't include it: checked December 2026.)
+    fungible?: { data?: { id?: string } };
+  };
+  id: string; // the position's own id, unique within the answer
 };
 type PositionsResponse = { data: ZerionPosition[] };
 
@@ -115,25 +137,36 @@ export async function getWalletTokens(
 
   const json = (await zerionGet(path, apiKey)) as PositionsResponse;
 
-  return (
-    json.data
-      // Zerion marks some tokens "not displayable" (left out of its own totals),
-      // e.g. receipt tokens for DeFi deposits. We leave them out too.
-      .filter((p) => p.attributes.flags.displayable && !p.attributes.flags.is_trash)
-      .map((p): ApiToken => {
-        const a = p.attributes;
-        const chainId = p.relationships.chain.data.id;
-        return {
-          symbol: a.fungible_info.symbol,
-          name: a.fungible_info.name,
-          chain: chainNames[chainId] ?? tidyChainId(chainId),
-          price: a.price ?? 0, // 0 = no price (step 7 treats these as likely spam)
-          balance: a.quantity.float,
-          value: a.value ?? 0,
-          // Zerion's API spec says percent_1d is already a percent (5.33 = 5.33%).
-          // One example in their docs multiplies it by 100: check against real data.
-          change24h: a.changes?.percent_1d ?? 0,
-        };
-      })
-  );
+  // One row per token per chain. Zerion can list the same token twice, e.g. on
+  // Solana: the SOL in the wallet, plus SOL "locked" as rent for its token
+  // accounts. Both belong to the wallet, so we add them together.
+  const rows = new Map<string, ApiToken>();
+  for (const p of json.data) {
+    const a = p.attributes;
+    // Zerion marks some tokens "not displayable" (left out of its own totals),
+    // e.g. receipt tokens for DeFi deposits. We leave them out too.
+    if (!a.flags.displayable || a.flags.is_trash) continue;
+
+    const chainId = p.relationships.chain.data.id;
+    const tokenId = p.relationships.fungible?.data?.id;
+    // No token id? Use the position's own id, so it's never merged with another.
+    const key = tokenId ? `${chainId}:${tokenId}` : `position:${p.id}`;
+    const existing = rows.get(key);
+    if (existing) {
+      existing.balance += a.quantity.float;
+      existing.value += a.value ?? 0;
+      continue;
+    }
+    rows.set(key, {
+      symbol: a.fungible_info.symbol,
+      name: a.fungible_info.name,
+      chain: chainNames[chainId] ?? tidyChainId(chainId),
+      price: a.price ?? 0, // 0 = no price (step 7 treats these as likely spam)
+      balance: a.quantity.float,
+      value: a.value ?? 0,
+      // Already a percent: -2.47 means -2.47% (checked against real data).
+      change24h: a.changes?.percent_1d ?? 0,
+    });
+  }
+  return [...rows.values()].sort((x, y) => y.value - x.value);
 }
