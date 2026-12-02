@@ -26,6 +26,20 @@ export type TokenPosition = {
   change24h: number; // % change in price over 24 hours, e.g. 2.8 or -1.9
 };
 
+// A token the person has hidden by hand (used in step 7).
+export type HiddenToken = {
+  chain: string;
+  tokenAddress: string;
+  symbol: string;
+};
+
+// Everything we save in this browser's localStorage (SPEC.md section 7).
+export type SavedData = {
+  wallets: Wallet[];
+  hiddenTokens: HiddenToken[];
+  currency: Currency;
+};
+
 export type Period = "1D" | "1W" | "1M" | "1Y" | "All";
 
 // One point on the value-over-time chart.

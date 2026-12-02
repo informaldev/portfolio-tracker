@@ -1,15 +1,18 @@
-// MADE-UP sample data for building the design (build step 3).
-// Nothing here is real. Later steps replace it with:
-//   - wallets  → saved in this browser (step 4)
-//   - tokens   → Zerion balances via /api/portfolio (steps 5–6)
-//   - charts   → Zerion chart data via /api/chart (step 8)
+// MADE-UP sample data. Nothing here is real.
+//   - sampleWallets → offered on the empty screen ("Explore with 3 sample wallets").
+//                     Their ids start with "sample-" so the app can tag them.
+//   - sampleTokens  → balances for those sample wallets only; replaced by
+//                     Zerion balances via /api/portfolio in steps 5–6
+//   - charts        → replaced by Zerion chart data via /api/chart in step 8
 // Values are in US dollars.
+
+export const isSampleWallet = (id: string) => id.startsWith("sample-");
 import type { ChartPoint, Period, TokenPosition, Wallet } from "./types";
 
 export const sampleWallets: Wallet[] = [
-  { id: "main", label: "Main", address: "0x7a3f2b81c04e5d9a6f1b3c8e7d2a4f60b19c9e21", type: "evm" },
-  { id: "phantom", label: "Phantom", address: "8HkTq3vN7xYpR2mLcW9dJf5sGb4ZaEoU1tKiw2Qz", type: "solana" },
-  { id: "cold", label: "Cold storage", address: "0x19cb7e4d2a8f05b6c3e1d9a7f4b2c8e6d05a44b0", type: "evm" },
+  { id: "sample-main", label: "Main", address: "0x7a3f2b81c04e5d9a6f1b3c8e7d2a4f60b19c9e21", type: "evm" },
+  { id: "sample-phantom", label: "Phantom", address: "8HkTq3vN7xYpR2mLcW9dJf5sGb4ZaEoU1tKiw2Qz", type: "solana" },
+  { id: "sample-cold", label: "Cold storage", address: "0x19cb7e4d2a8f05b6c3e1d9a7f4b2c8e6d05a44b0", type: "evm" },
 ];
 
 // Helper so each line below stays short: value is worked out as price × balance.
@@ -26,16 +29,16 @@ function position(
 }
 
 export const sampleTokens: TokenPosition[] = [
-  position("main", "ETH", "Ethereum", "Ethereum", 3540.2, 3.214, 2.8),
-  position("phantom", "SOL", "Solana", "Solana", 204.35, 38.5, 4.1),
-  position("main", "USDC", "USD Coin", "Base", 1.0, 4000, 0),
-  position("main", "ARB", "Arbitrum", "Arbitrum", 0.73, 2450, -1.9),
-  position("cold", "ETH", "Ethereum", "Arbitrum", 3540.2, 0.25, 2.8),
-  position("phantom", "JUP", "Jupiter", "Solana", 0.97, 1210, 6.3),
-  position("main", "OP", "Optimism", "Optimism", 1.93, 520, -0.7),
-  position("cold", "POL", "Polygon", "Polygon", 0.4, 1580, 1.2),
-  position("phantom", "USDC", "USD Coin", "Solana", 1.0, 300, 0),
-  position("main", "ETH", "Ethereum", "Base", 3540.2, 0.08, 2.8),
+  position("sample-main", "ETH", "Ethereum", "Ethereum", 3540.2, 3.214, 2.8),
+  position("sample-phantom", "SOL", "Solana", "Solana", 204.35, 38.5, 4.1),
+  position("sample-main", "USDC", "USD Coin", "Base", 1.0, 4000, 0),
+  position("sample-main", "ARB", "Arbitrum", "Arbitrum", 0.73, 2450, -1.9),
+  position("sample-cold", "ETH", "Ethereum", "Arbitrum", 3540.2, 0.25, 2.8),
+  position("sample-phantom", "JUP", "Jupiter", "Solana", 0.97, 1210, 6.3),
+  position("sample-main", "OP", "Optimism", "Optimism", 1.93, 520, -0.7),
+  position("sample-cold", "POL", "Polygon", "Polygon", 0.4, 1580, 1.2),
+  position("sample-phantom", "USDC", "USD Coin", "Solana", 1.0, 300, 0),
+  position("sample-main", "ETH", "Ethereum", "Base", 3540.2, 0.08, 2.8),
 ];
 
 // ---------------------------------------------------------------------------
@@ -75,6 +78,11 @@ export function getSampleChart(walletId: string, period: Period, currentValue: n
   const { points, stepMs, bumpiness, growth } = PERIODS[period];
   const random = seededRandom(seedFrom(walletId + period));
   const now = Math.floor(Date.now() / (60 * 60 * 1000)) * 60 * 60 * 1000; // rounded to the hour
+
+  // A wallet with no (sample) balance gets a flat line at zero.
+  if (currentValue <= 0) {
+    return Array.from({ length: points }, (_, i) => ({ time: now - (points - 1 - i) * stepMs, value: 0 }));
+  }
 
   // A random walk that starts and ends at 0, so the line finishes exactly on today's value.
   const walk = [0];

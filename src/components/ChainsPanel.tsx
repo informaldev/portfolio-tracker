@@ -17,6 +17,9 @@ export function ChainsPanel({ valueByChain, currency }: Props) {
           {valueByChain.length} {valueByChain.length === 1 ? "chain" : "chains"}
         </span>
       </div>
+      {valueByChain.length === 0 && (
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">No balances yet.</p>
+      )}
       <ul className="space-y-2">
         {valueByChain.map(({ chain, value }) => (
           <li key={chain} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">

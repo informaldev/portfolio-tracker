@@ -43,6 +43,13 @@ export function TokensTable({ tokens, currency }: Props) {
             </tr>
           </thead>
           <tbody>
+            {sorted.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-neutral-500 dark:text-neutral-400">
+                  No balances to show yet. Real balances arrive once we connect Zerion.
+                </td>
+              </tr>
+            )}
             {sorted.map((t) => (
               <tr key={`${t.walletId}-${t.chain}-${t.symbol}`} className="border-b border-neutral-200 text-right tabular-nums dark:border-neutral-800">
                 <td className="py-2.5 pr-2 text-left">

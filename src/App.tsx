@@ -1,30 +1,43 @@
-// The dashboard page. It holds two choices the person makes —
-// which wallet is selected, and which chart period — and works out
-// everything the components show from the (sample) data.
+// The dashboard page. It holds the choices the person makes — which wallet
+// is selected and which chart period — plus their saved wallet list
+// (from useWallets), and works out everything the components show.
 import { useMemo, useState } from "react";
 import type { ChartPoint, Currency, Period } from "./types";
-import { getSampleChart, sampleTokens, sampleWallets } from "./sampleData";
+import { getSampleChart, sampleTokens } from "./sampleData";
+import { useWallets } from "./hooks/useWallets";
 import { TotalValue } from "./components/TotalValue";
 import { PortfolioChart } from "./components/PortfolioChart";
 import { WalletsPanel } from "./components/WalletsPanel";
 import { ChainsPanel } from "./components/ChainsPanel";
 import { TokensTable } from "./components/TokensTable";
+import { EmptyState } from "./components/EmptyState";
 
 function App() {
+  // Saved wallets for THIS browser, plus the actions to change them.
+  const { wallets, storageAvailable, add, rename, remove, addSamples, isFull } = useWallets();
+
   // The person's choices. `null` wallet = "all wallets".
-  const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
+  const [chosenWalletId, setChosenWalletId] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("1M");
   const currency: Currency = "usd"; // USD/AUD toggle arrives in step 9
 
-  const wallets = sampleWallets;
-  const allTokens = sampleTokens;
+  // If the chosen wallet has been removed, fall back to "all wallets".
+  const selectedWalletId = wallets.some((w) => w.id === chosenWalletId) ? chosenWalletId : null;
 
-  // Value of each wallet, e.g. { main: 29840, phantom: 14102, cold: 4270 }
+  // Balances: SAMPLE ONLY until step 5. Only the sample wallets have any;
+  // wallets you add yourself show US$0 for now.
+  const allTokens = useMemo(() => {
+    const ids = new Set(wallets.map((w) => w.id));
+    return sampleTokens.filter((t) => ids.has(t.walletId));
+  }, [wallets]);
+
+  // Value of each wallet, e.g. { "sample-main": 18454, "a1b2c3d4": 0 }
   const valueByWallet = useMemo(() => {
     const totals: Record<string, number> = {};
-    for (const t of allTokens) totals[t.walletId] = (totals[t.walletId] ?? 0) + t.value;
+    for (const w of wallets) totals[w.id] = 0;
+    for (const t of allTokens) totals[t.walletId] += t.value;
     return totals;
-  }, [allTokens]);
+  }, [wallets, allTokens]);
   const grandTotal = Object.values(valueByWallet).reduce((a, b) => a + b, 0);
 
   // Only the tokens for the selected wallet (or all of them).
@@ -46,8 +59,7 @@ function App() {
   }, [tokens]);
 
   // Chart: get each wallet's history, then add them together point by point
-  // (all wallets share the same timestamps). This is the same method the real
-  // chart will use with Zerion data in step 8.
+  // (all wallets share the same timestamps). The real chart in step 8 works the same way.
   const chartPoints = useMemo<ChartPoint[]>(() => {
     const shown = selectedWalletId ? wallets.filter((w) => w.id === selectedWalletId) : wallets;
     const perWallet = shown.map((w) => getSampleChart(w.id, period, valueByWallet[w.id] ?? 0));
@@ -71,40 +83,56 @@ function App() {
           </svg>
           Portfolio
         </div>
-        <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-          Sample data
-        </span>
+        {wallets.length > 0 && (
+          <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+            Sample balances
+          </span>
+        )}
       </header>
 
-      {/* Main grid: chart side (wider) + panels side. Stacks into one column on phones. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <TotalValue
-            viewName={viewName}
-            total={total}
-            change24h={change24h}
-            change24hPercent={change24hPercent}
-            currency={currency}
-          />
-          <PortfolioChart points={chartPoints} period={period} onPeriodChange={setPeriod} currency={currency} />
-        </div>
+      {wallets.length === 0 ? (
+        <EmptyState onAdd={add} onAddSamples={addSamples} storageAvailable={storageAvailable} />
+      ) : (
+        <>
+          {/* Layout grid.
+              Phones: one column, in order — total + chart, panels, tokens.
+              Desktop: left column = total + chart, then tokens underneath;
+                       right column = panels, running down beside both. */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:items-start">
+            <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
+              <TotalValue
+                viewName={viewName}
+                total={total}
+                change24h={change24h}
+                change24hPercent={change24hPercent}
+                currency={currency}
+              />
+              <PortfolioChart points={chartPoints} period={period} onPeriodChange={setPeriod} currency={currency} />
+            </div>
 
-        <div className="min-w-0 space-y-4">
-          <WalletsPanel
-            wallets={wallets}
-            valueByWallet={valueByWallet}
-            total={grandTotal}
-            selectedId={selectedWalletId}
-            onSelect={setSelectedWalletId}
-            currency={currency}
-          />
-          <ChainsPanel valueByChain={valueByChain} currency={currency} />
-        </div>
-      </div>
+            <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <WalletsPanel
+                wallets={wallets}
+                valueByWallet={valueByWallet}
+                total={grandTotal}
+                selectedId={selectedWalletId}
+                onSelect={setChosenWalletId}
+                currency={currency}
+                onAdd={add}
+                onRename={rename}
+                onRemove={remove}
+                isFull={isFull}
+                storageAvailable={storageAvailable}
+              />
+              <ChainsPanel valueByChain={valueByChain} currency={currency} />
+            </div>
 
-      <div className="mt-8">
-        <TokensTable tokens={tokens} currency={currency} />
-      </div>
+            <div className="min-w-0 pt-2 lg:col-start-1 lg:row-start-2">
+              <TokensTable tokens={tokens} currency={currency} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

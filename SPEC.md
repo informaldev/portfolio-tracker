@@ -38,6 +38,7 @@ Each feature has a short "done when" checklist so we know when it's finished.
 - Remove a wallet with a confirm step built into the page.
 - When 10 wallets are saved, the Add form is replaced by a message: "You've reached the 10-wallet limit. Remove one to add another."
 - A counter shows how many slots are used, e.g. "7 of 10 wallets".
+- The first-visit screen offers **"Explore with 3 sample wallets"**. These load as normal saved wallets (ids start with `sample-`, shown as "Sample · 0x…") so the dashboard can be tried before adding real ones. Until step 5, only sample wallets have (sample) balances; other wallets show US$0.
 
 **How wallets are remembered (no accounts)**
 
@@ -313,7 +314,7 @@ These are non-negotiable:
 | 1 | Write this spec and CLAUDE.md | ✅ |
 | 2 | Create the project, `/api/health` working, first commit | ✅ |
 | 3 | Build the page with sample data (matches design) | ✅ |
-| 4 | Add/remove/rename up to 10 wallets, saved in this browser | ⬜ |
+| 4 | Add/remove/rename up to 10 wallets, saved in this browser | ✅ |
 | 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ⬜ |
 | 6 | Show real balances, caching, loading/error states | ⬜ |
 | 7 | Spam filtering (our own rules + manual hide) | ⬜ |

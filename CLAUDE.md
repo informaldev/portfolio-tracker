@@ -55,6 +55,11 @@ Instructions for any Claude session working on this project.
 ## Code layout
 
 - `src/` — the page (React + Tailwind). Design tokens (font, accent/gain/loss colours) are in `src/index.css` under `@theme`.
+  - `src/types.ts` — shared data shapes (Wallet, TokenPosition, SavedData…)
+  - `src/lib/storage.ts` — localStorage load/save for `portfolio-tracker:v1` (copes with blocked storage and damaged data)
+  - `src/lib/addresses.ts` — EVM/Solana detection and duplicate checks
+  - `src/hooks/useWallets.ts` — the saved wallet list and its actions (add, rename, remove, addSamples)
+  - `src/sampleData.ts` — made-up balances/charts for `sample-` wallets until real data arrives
 - `worker/index.ts` — the API (Hono). All routes live under `/api/`.
 - `wrangler.jsonc` — Cloudflare settings. `assets.run_worker_first: ["/api/*"]` makes sure `/api/` requests always reach the Worker.
 
