@@ -10,6 +10,7 @@ import { MAX_LABEL_LENGTH, MAX_WALLETS } from "../lib/storage";
 import { isSampleWallet } from "../sampleData";
 import { AddWalletForm } from "./AddWalletForm";
 import { StorageNote } from "./StorageNote";
+import { Skeleton } from "./Skeleton";
 
 // A colour per wallet, for the little circle next to each one.
 const WALLET_COLOURS = ["#0a5cff", "#00a05a", "#525252", "#e0a000", "#7b3fe4", "#e6261f", "#0891b2", "#db2777", "#65a30d", "#ea580c"];
@@ -26,10 +27,15 @@ type Props = {
   onRemove: (id: string) => void;
   isFull: boolean;
   storageAvailable: boolean;
+  loadingIds: Set<string>; // wallets whose balances are still loading
+  walletErrors: Record<string, string>; // walletId → why it couldn't load
+  unavailableIds: Set<string>; // wallets with no numbers at all
 };
 
 export function WalletsPanel(props: Props) {
-  const { wallets, valueByWallet, total, selectedId, onSelect, currency, onAdd, isFull, storageAvailable } = props;
+  const { wallets, valueByWallet, total, selectedId, onSelect, currency, onAdd, isFull, storageAvailable, loadingIds, walletErrors, unavailableIds } = props;
+  const allLoading = wallets.length > 0 && wallets.every((w) => loadingIds.has(w.id));
+  const noneAvailable = wallets.length > 0 && wallets.every((w) => unavailableIds.has(w.id));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -50,8 +56,10 @@ export function WalletsPanel(props: Props) {
             dot={<span className="grid h-8 w-8 place-items-center rounded-full bg-neutral-100 text-xs font-bold dark:bg-neutral-800">All</span>}
             title="All wallets"
             subtitle="Combined"
-            value={formatMoney(total, currency, 0)}
-            share="100%"
+            value={
+              allLoading ? <Skeleton className="h-4 w-20" /> : noneAvailable ? <span className="text-neutral-400">—</span> : formatMoney(total, currency, 0)
+            }
+            share={noneAvailable ? "" : "100%"}
           />
         </li>
         {wallets.map((w, i) => {
@@ -90,8 +98,20 @@ export function WalletsPanel(props: Props) {
                   </>
                 }
                 subtitle={(isSampleWallet(w.id) ? "Sample · " : "") + shortenAddress(w.address)}
-                value={formatMoney(value, currency, 0)}
-                share={total ? `${Math.round((value / total) * 100)}%` : "—"}
+                value={
+                  loadingIds.has(w.id) ? (
+                    <Skeleton className="h-4 w-16" />
+                  ) : walletErrors[w.id] ? (
+                    <span className="text-sm font-semibold text-loss" title={walletErrors[w.id]}>
+                      Couldn't load
+                    </span>
+                  ) : unavailableIds.has(w.id) ? (
+                    <span className="text-neutral-400" title="Balances aren't available right now">—</span>
+                  ) : (
+                    formatMoney(value, currency, 0)
+                  )
+                }
+                share={loadingIds.has(w.id) || unavailableIds.has(w.id) ? "" : total ? `${Math.round((value / total) * 100)}%` : "—"}
               />
               <button
                 type="button"
@@ -241,7 +261,7 @@ type RowProps = {
   dot: ReactNode;
   title: ReactNode;
   subtitle: string;
-  value: string;
+  value: ReactNode;
   share: string;
 };
 

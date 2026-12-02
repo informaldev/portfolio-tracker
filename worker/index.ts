@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { Currency, PortfolioResponse, WalletResult, WalletType } from "../src/types.ts";
 import { addressKey, detectWalletType } from "../src/lib/addresses.ts";
 import { ZerionError, getChainNames, getWalletTokens } from "./zerion.ts";
+import { readCache, writeCache } from "./cache.ts";
 
 // The Worker's settings. ZERION_API_KEY is a *secret*: locally it comes from
 // .dev.vars (never committed); on Cloudflare from `wrangler secret put`.
@@ -14,21 +15,26 @@ type Bindings = Env & { ZERION_API_KEY?: string };
 
 const MAX_ADDRESSES = 10;
 const CURRENCIES: Currency[] = ["usd", "aud"];
+// Refresh button: only skip a cached answer once it's at least this old,
+// so pressing Refresh again and again can't use up the Zerion quota.
+const REFRESH_AFTER_MS = 60 * 1000;
 
 const app = new Hono<{ Bindings: Bindings }>();
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
 // ---------------------------------------------------------------------------
-// POST /api/portfolio   body: { addresses: string[], currency: "usd" | "aud" }
+// POST /api/portfolio
+//   body: { addresses: string[], currency: "usd" | "aud", refresh?: boolean }
 // Returns each wallet's tokens (see PortfolioResponse in src/types.ts).
+// Answers are cached for 5 minutes per address (worker/cache.ts).
 // ---------------------------------------------------------------------------
 app.post("/api/portfolio", async (c) => {
   // 1. Check the request before spending any Zerion calls on it.
   const body = await c.req.json().catch(() => null);
   const checked = checkPortfolioRequest(body);
   if ("error" in checked) return c.json({ error: checked.error }, 400);
-  const { wallets, currency } = checked;
+  const { wallets, currency, refresh } = checked;
 
   const apiKey = c.env.ZERION_API_KEY;
   if (!apiKey) {
@@ -36,13 +42,23 @@ app.post("/api/portfolio", async (c) => {
   }
 
   try {
-    // 2. Ask Zerion about each wallet, ONE AFTER ANOTHER. The free plan allows
-    //    only 3 requests a second, so asking about 10 at once gets refused.
-    const chainNames = await getChainNames(apiKey);
+    // 2. For each wallet: use the cached answer if there's a fresh one,
+    //    otherwise ask Zerion. Zerion is asked ONE WALLET AFTER ANOTHER: the free
+    //    plan allows only 3 requests a second, so 10 at once gets refused.
+    let chainNames: Record<string, string> | null = null; // only fetched if needed
     const results: WalletResult[] = [];
     for (const { address, type } of wallets) {
       try {
-        results.push({ address, tokens: await getWalletTokens(address, type, currency, apiKey, chainNames) });
+        const cached = await readCache(address, type, currency);
+        const tooOldForRefresh = cached && Date.now() - cached.updatedAt > REFRESH_AFTER_MS;
+        if (cached && !(refresh && tooOldForRefresh)) {
+          results.push({ address, ...cached });
+          continue;
+        }
+        chainNames ??= await getChainNames(apiKey);
+        const fresh = { tokens: await getWalletTokens(address, type, currency, apiKey, chainNames), updatedAt: Date.now() };
+        await writeCache(address, type, currency, fresh);
+        results.push({ address, ...fresh });
       } catch (err) {
         // A bad key or a used-up quota affects every wallet: stop the whole request.
         if (err instanceof ZerionError && (err.kind === "bad-key" || err.kind === "daily-limit")) throw err;
@@ -74,7 +90,9 @@ function walletErrorMessage(err: unknown): string {
   return "Couldn't reach Zerion for this wallet. Try again.";
 }
 
-type CheckedRequest = { wallets: { address: string; type: WalletType }[]; currency: Currency } | { error: string };
+type CheckedRequest =
+  | { wallets: { address: string; type: WalletType }[]; currency: Currency; refresh: boolean }
+  | { error: string };
 
 /**
  * The server-side checks from SPEC.md section 6. The page already checks
@@ -85,7 +103,7 @@ function checkPortfolioRequest(body: unknown): CheckedRequest {
   if (typeof body !== "object" || body === null) {
     return { error: "Send JSON like { addresses: [...], currency: \"usd\" }." };
   }
-  const { addresses, currency } = body as { addresses?: unknown; currency?: unknown };
+  const { addresses, currency, refresh } = body as { addresses?: unknown; currency?: unknown; refresh?: unknown };
 
   if (!CURRENCIES.includes(currency as Currency)) {
     return { error: 'currency must be "usd" or "aud".' };
@@ -107,7 +125,7 @@ function checkPortfolioRequest(body: unknown): CheckedRequest {
     seen.add(key);
     wallets.push({ address, type });
   }
-  return { wallets, currency: currency as Currency };
+  return { wallets, currency: currency as Currency, refresh: refresh === true };
 }
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));

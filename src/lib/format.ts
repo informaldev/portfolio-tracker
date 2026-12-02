@@ -24,7 +24,9 @@ export function formatCompact(value: number, currency: Currency): string {
     const k = value / 1000;
     return `${PREFIX[currency]}${k.toFixed(Math.abs(k) >= 100 ? 0 : 1)}k`;
   }
-  return formatMoney(value, currency, 0);
+  // Small amounts keep their cents, so chart labels like US$21.50 and US$22.00
+  // don't both round to "US$22".
+  return formatMoney(value, currency, Math.abs(value) < 100 ? 2 : 0);
 }
 
 /** Money change with a + or − sign, e.g. "+US$1,204.55" */
@@ -40,6 +42,7 @@ export function formatPercent(value: number, decimals = 2): string {
 
 /** Token balances: up to 4 decimals, no trailing zeros, e.g. "3.214", "4,000" */
 export function formatBalance(value: number): string {
+  if (value > 0 && value < 0.0001) return "<0.0001"; // tiny, but not zero
   return value.toLocaleString("en-AU", { maximumFractionDigits: 4 });
 }
 
@@ -72,3 +75,11 @@ export const PERIOD_NAMES: Record<Period, string> = {
   "1Y": "past year",
   All: "all time",
 };
+
+/** "2:41 pm" for today, or "1 Dec, 2:41 pm" for an earlier day (Australian style). */
+export function formatUpdatedTime(ms: number): string {
+  const date = new Date(ms);
+  const time = new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(date);
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" }).format(date)}, ${time}`;
+}

@@ -25,7 +25,8 @@ function position(
   balance: number,
   change24h: number,
 ): TokenPosition {
-  return { walletId, symbol, name, chain, price, balance, value: price * balance, change24h };
+  // tokenId: real ones come from Zerion; for samples the symbol is enough.
+  return { walletId, tokenId: symbol.toLowerCase(), symbol, name, chain, price, balance, value: price * balance, change24h };
 }
 
 export const sampleTokens: TokenPosition[] = [

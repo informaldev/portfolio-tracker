@@ -59,9 +59,13 @@ Instructions for any Claude session working on this project.
   - `src/lib/storage.ts` — localStorage load/save for `portfolio-tracker:v1` (copes with blocked storage and damaged data)
   - `src/lib/addresses.ts` — EVM/Solana detection and duplicate checks
   - `src/hooks/useWallets.ts` — the saved wallet list and its actions (add, rename, remove, addSamples)
-  - `src/sampleData.ts` — made-up balances/charts for `sample-` wallets until real data arrives
+  - `src/hooks/usePortfolio.ts` — real balances from `/api/portfolio` for the non-sample wallets, plus loading/error state and `refresh()`
+  - `src/lib/tokens.ts` — groups tokens into one row per token (by `tokenId`) with a sub-row per chain
+  - `src/components/Skeleton.tsx` — grey loading placeholder
+  - `src/sampleData.ts` — made-up balances for `sample-` wallets, and the sample chart history (until step 8)
 - `worker/index.ts` — the API (Hono). All routes live under `/api/`. `POST /api/portfolio` checks the request, then asks Zerion about each wallet.
 - `worker/zerion.ts` — talking to Zerion (login, positions, chain names) and converting answers into our shapes.
+- `worker/cache.ts` — keeps each address's Zerion answer for 5 minutes (Workers Cache API).
 - `.dev.vars` — the Zerion key for local development (ignored by git). `.dev.vars.example` shows the format.
 - `wrangler.jsonc` — Cloudflare settings. `assets.run_worker_first: ["/api/*"]` makes sure `/api/` requests always reach the Worker.
 

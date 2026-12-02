@@ -17,6 +17,7 @@ export type Wallet = {
 // One token held by one wallet on one chain.
 export type TokenPosition = {
   walletId: string;
+  tokenId: string; // Zerion's id for the token: the same on every chain (e.g. ETH on Base and Arbitrum)
   symbol: string; // e.g. "ETH"
   name: string; // e.g. "Ethereum"
   chain: string; // e.g. "Base"
@@ -36,7 +37,11 @@ export type ApiToken = Omit<TokenPosition, "walletId">;
 // One result per address, in the same order they were sent.
 // If Zerion couldn't read one wallet, it gets an `error` instead of tokens,
 // and the other wallets still come back.
-export type WalletResult = { address: string; tokens: ApiToken[] } | { address: string; error: string };
+// `updatedAt` = when Zerion gave us these numbers (milliseconds since 1970).
+// It can be up to 5 minutes ago, because the server caches answers.
+export type WalletResult =
+  | { address: string; tokens: ApiToken[]; updatedAt: number }
+  | { address: string; error: string };
 
 export type PortfolioResponse = {
   currency: Currency;

@@ -38,7 +38,7 @@ Each feature has a short "done when" checklist so we know when it's finished.
 - Remove a wallet with a confirm step built into the page.
 - When 10 wallets are saved, the Add form is replaced by a message: "You've reached the 10-wallet limit. Remove one to add another."
 - A counter shows how many slots are used, e.g. "7 of 10 wallets".
-- The first-visit screen offers **"Explore with 3 sample wallets"**. These load as normal saved wallets (ids start with `sample-`, shown as "Sample · 0x…") so the dashboard can be tried before adding real ones. Until step 5, only sample wallets have (sample) balances; other wallets show US$0.
+- The first-visit screen offers **"Explore with 3 sample wallets"**. These load as normal saved wallets (ids start with `sample-`, shown as "Sample · 0x…") so the dashboard can be tried before adding real ones. Sample wallets keep their made-up balances and are never sent to the server; every other wallet shows real balances from Zerion (step 6). The header says "Includes sample wallets" while any are saved.
 
 **How wallets are remembered (no accounts)**
 
@@ -137,15 +137,21 @@ Two layers:
 
 - *Caching* = the server keeps a recent answer for a few minutes so it doesn't ask Zerion again.
 - Balances are cached for **5 minutes**, chart data for **15 minutes**, **per wallet address**. If two people track the same address, they share the cached answer.
-- "Last updated" time shown in the header, plus a **Refresh** button.
+- "Last updated" time shown in the header (the oldest "as at" time of the numbers on screen, since cached answers can be up to 5 minutes old), plus a **Refresh** button.
+- **Refresh** asks the server to skip cached answers, but only ones **older than 1 minute**, so pressing it repeatedly can't use up the Zerion quota.
+- Zerion errors are never cached. Adding a wallet only costs a Zerion call for the new address; the others come from the cache.
+- How: Cloudflare's **Workers Cache API** (`worker/cache.ts`), keyed by a made-up internal web address per address + currency. Each answer is stored in one Cloudflare data centre, not worldwide.
+- **To check at deploy (step 10):** Cloudflare's docs disagree on whether the Cache API works on a `….workers.dev` address. If it doesn't, use a custom domain (or switch to Workers KV).
 
 ### F8. Loading, empty and error states
 
 | State | What the person sees |
 |---|---|
 | No wallets yet | A friendly prompt to add the first wallet, plus the "saved in this browser only" note |
-| Loading | Grey placeholder shapes where the numbers will go |
+| Loading | Grey placeholder shapes where the numbers will go. While refreshing, the old numbers stay and the Refresh button says "Refreshing…"; a newly added wallet shows a placeholder until it loads |
 | Zerion error / offline | A plain-English message and a **Retry** button |
+| One wallet fails, others work | The others show normally; that wallet says "Couldn't load", with its reason and a **Retry** button above the dashboard |
+| No numbers at all for the view | "Balances aren't available right now" instead of the dashboard, and "—" for wallet values (never a misleading US$0) |
 | Too many requests | "Too many requests — try again in a minute" |
 | Daily data limit reached | "The tracker has hit its daily data limit. Try again later." |
 
@@ -226,19 +232,23 @@ The page sends its wallet addresses in the request body (`POST`), so they don't 
 
 Filtering to a single wallet and combining wallets is done **in the page**, from the per-address results.
 
+**`/api/portfolio` request:** `{ addresses, currency, refresh? }`. `refresh: true` (sent by the Refresh and Retry buttons) skips cached answers older than 1 minute.
+
 **`/api/portfolio` answer** (types `PortfolioResponse` and `ApiToken` in `src/types.ts`):
 
 ```json
 {
   "currency": "usd",
   "wallets": [
-    { "address": "0x…", "tokens": [{ "symbol": "ETH", "name": "Ethereum", "chain": "Ethereum", "price": 3540.2, "balance": 2, "value": 7080.4, "change24h": 2.8 }] },
+    { "address": "0x…", "updatedAt": 1796180460000, "tokens": [{ "tokenId": "eth", "symbol": "ETH", "name": "Ethereum", "chain": "Ethereum", "price": 3540.2, "balance": 2, "value": 7080.4, "change24h": 2.8 }] },
     { "address": "8Hk…", "error": "Zerion is still loading this wallet. Try again in a minute." }
   ]
 }
 ```
 
 - One entry per address, in the order sent. Tokens are `TokenPosition` without `walletId` (the server never sees wallet ids or labels; the page adds them).
+- `tokenId` is Zerion's id for the token, the same on every chain. The Tokens table groups by it (never by symbol, so a scam "ETH" can't merge with real ETH).
+- `updatedAt` is when Zerion gave those numbers (milliseconds since 1970).
 - If one wallet fails, it gets an `error` and the others still come back.
 
 | Status | When |
@@ -356,7 +366,7 @@ These are non-negotiable:
 | 3 | Build the page with sample data (matches design) | ✅ |
 | 4 | Add/remove/rename up to 10 wallets, saved in this browser | ✅ |
 | 5 | Connect Zerion on the server (`/api/portfolio`) with address checks | ✅ |
-| 6 | Show real balances, caching, loading/error states | ⬜ |
+| 6 | Show real balances, caching, loading/error states | ✅ |
 | 7 | Spam filtering (our own rules + manual hide) | ⬜ |
 | 8 | Value-over-time chart from Zerion (`/api/chart`) | ⬜ |
 | 9 | USD / AUD toggle wired through everything | ⬜ |

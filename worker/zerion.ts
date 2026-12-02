@@ -158,6 +158,9 @@ export async function getWalletTokens(
       continue;
     }
     rows.set(key, {
+      // Same id on every chain, so the page can merge e.g. USDC on Base + Arbitrum.
+      // No id? Use the position's own id, so the page never merges it either.
+      tokenId: tokenId ?? `position:${p.id}`,
       symbol: a.fungible_info.symbol,
       name: a.fungible_info.name,
       chain: chainNames[chainId] ?? tidyChainId(chainId),

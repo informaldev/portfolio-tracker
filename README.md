@@ -53,5 +53,6 @@ npx wrangler secret put ZERION_API_KEY
 | `src/` | The page (React + Tailwind) |
 | `worker/index.ts` | The API (Cloudflare Worker using Hono) |
 | `worker/zerion.ts` | Talking to the Zerion API |
+| `worker/cache.ts` | Keeps Zerion answers for 5 minutes |
 | `wrangler.jsonc` | Cloudflare settings |
 | `vite.config.ts` | Dev server and build settings |
